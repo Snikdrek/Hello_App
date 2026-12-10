@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "revscam",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "C:/Users/ASUS/AppData/Local/Temp/claude/s/763390991961/scratchpad/revscam", "run", "start", "--", "-p", "3100"],
+      "port": 3100
+    }
+  ]
+}
