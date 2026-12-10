@@ -1,0 +1,10 @@
+{
+  "name": "Revscam",
+  "short_name": "Revscam",
+  "description": "Check if a link, message, email, phone number or screenshot is a scam.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fafaf8",
+  "theme_color": "#fafaf8",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

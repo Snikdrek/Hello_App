@@ -1,0 +1,74 @@
+import { ApiError, GoogleGenAI, type Part } from "@google/genai";
+import type { z } from "zod";
+import { toGeminiSchema } from "@/lib/schemas";
+
+export const PRIMARY_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+export const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.6-flash";
+
+export class AiError extends Error {
+  constructor(public code: "missing_key" | "busy" | "bad_output" | "timeout" | "failed", message: string) {
+    super(message);
+  }
+}
+
+let client: GoogleGenAI | null = null;
+function ai() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new AiError("missing_key", "The server has no GEMINI_API_KEY set.");
+  client ??= new GoogleGenAI({ apiKey });
+  return client;
+}
+
+/**
+ * One structured Gemini call. Tries the primary model, falls back on
+ * not-found / rate-limit / overload errors, and retries once if the JSON
+ * doesn't match the schema. Returns the parsed object and the model used.
+ */
+export async function callJSON<T>(opts: {
+  schema: z.ZodType<T>;
+  system: string;
+  parts: Part[];
+  timeoutMs?: number;
+  temperature?: number;
+}): Promise<{ data: T; model: string }> {
+  const models = [...new Set([PRIMARY_MODEL, FALLBACK_MODEL])];
+  let lastErr: unknown;
+  for (const model of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await ai().models.generateContent({
+          model,
+          contents: [{ role: "user", parts: opts.parts }],
+          config: {
+            systemInstruction: opts.system,
+            responseMimeType: "application/json",
+            responseJsonSchema: toGeminiSchema(opts.schema),
+            temperature: opts.temperature ?? 0.2,
+            abortSignal: AbortSignal.timeout(opts.timeoutMs ?? 25_000),
+          },
+        });
+        const parsed = opts.schema.safeParse(JSON.parse(res.text ?? ""));
+        if (parsed.success) return { data: parsed.data, model };
+        lastErr = new AiError("bad_output", "The AI returned an unexpected format.");
+      } catch (e) {
+        lastErr = e;
+        if (e instanceof AiError && e.code === "missing_key") throw e;
+        if (e instanceof SyntaxError) continue; // malformed JSON: retry same model
+        if (e instanceof ApiError && [404, 429, 500, 503].includes(e.status)) break; // try fallback model
+        if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) break;
+        if (e instanceof ApiError) break;
+        throw e;
+      }
+    }
+  }
+  if (lastErr instanceof ApiError) {
+    if (lastErr.status === 429) throw new AiError("busy", "The analysis service is busy right now. Please try again in a minute.");
+    if (lastErr.status === 400 || lastErr.status === 403) throw new AiError("failed", `The AI service rejected the request (${lastErr.status}). Check the API key and model name.`);
+    throw new AiError("failed", `The AI service returned an error (${lastErr.status}).`);
+  }
+  if (lastErr instanceof Error && (lastErr.name === "TimeoutError" || lastErr.name === "AbortError")) {
+    throw new AiError("timeout", "The analysis took too long. Please try again.");
+  }
+  if (lastErr instanceof AiError) throw lastErr;
+  throw new AiError("failed", "The analysis couldn't be completed.");
+}
