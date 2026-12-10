@@ -39,7 +39,7 @@ export async function runCheck(req: CheckRequest, emit: (e: StepEvent) => void):
   parts.push({
     text: `The user submitted ${TYPE_LABEL[req.type]}.\n\nINPUT:\n"""\n${text || "(see attached screenshot)"}\n"""\n\nVERIFIED EVIDENCE:\n${evidenceForPrompt(evidence)}`,
   });
-  const analyst = await callJSON({ schema: AnalystResult, system: ANALYST_SYSTEM, parts, timeoutMs: 30_000 });
+  const analyst = await callJSON({ schema: AnalystResult, system: ANALYST_SYSTEM, parts, timeoutMs: 28_000 });
   const a = analyst.data;
 
   // Screenshots: now verify what the model read in the image
@@ -67,7 +67,7 @@ export async function runCheck(req: CheckRequest, emit: (e: StepEvent) => void):
     schema: ActionResult,
     system: ACTION_SYSTEM,
     parts: [{ text: `${shared}\n\nRESULT: verdict ${a.verdict}, risk ${a.risk_score}/100.\nSummary: ${a.summary}\nRed flags: ${a.signals.filter((s) => s.kind === "red").map((s) => s.title).join("; ") || "none"}` }],
-    timeoutMs: 25_000,
+    timeoutMs: 22_000,
     temperature: 0.3,
   })
     .then((r) => { emit({ type: "step", id: "guide", status: "done" }); return r.data; })
