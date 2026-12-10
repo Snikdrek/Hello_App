@@ -9,7 +9,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   if (!hasDb()) return Response.json({ error: { code: "not_found", message: "Not found." } }, { status: 404 });
   const row = await getCheck(id);
   if (!row) return Response.json({ error: { code: "not_found", message: "This result doesn't exist or was deleted." } }, { status: 404 });
-  return Response.json({ result: row.result, feedback: row.feedback });
+  // Anything read back from the database was saved (older rows stored saved: false)
+  return Response.json({ result: { ...row.result, saved: true }, feedback: row.feedback });
 }
 
 const Feedback = z.object({ feedback: z.enum(["right", "wrong"]) });

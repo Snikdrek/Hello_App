@@ -52,10 +52,11 @@ export async function POST(request: Request) {
     const partial = await runCheck(parsed.data, emit);
     const result: CheckResult = { ...partial, id: randomUUID(), createdAt: new Date().toISOString(), saved: false };
     if (hasDb()) {
+      result.saved = true; // set before saving so the stored copy says so too
       try {
         await saveCheck(result, user?.id ?? null);
-        result.saved = true;
       } catch (e) {
+        result.saved = false;
         console.error("saveCheck failed", e);
       }
     }
