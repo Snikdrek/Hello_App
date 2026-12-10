@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hello App</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      font-family: system-ui, sans-serif; background: #1e1433; color: #f4f0ff;
+    }
+    .card {
+      width: 340px; padding: 28px; border-radius: 14px;
+      background: #2c1f4a; box-shadow: 0 10px 30px rgba(0,0,0,.4);
+    }
+    h1 { margin: 0 0 18px; font-size: 22px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tabs button { flex: 1; background: transparent; border: 1px solid #6b4fa8; color: #cbb8ff; }
+    .tabs button.active { background: #6b4fa8; color: #fff; }
+    input {
+      width: 100%; padding: 10px; margin-bottom: 10px; border-radius: 8px;
+      border: 1px solid #4a3775; background: #1e1433; color: #fff; font-size: 15px;
+    }
+    button {
+      width: 100%; padding: 10px; border: 0; border-radius: 8px; cursor: pointer;
+      background: #ff4fa3; color: #fff; font-size: 15px; font-weight: 600;
+    }
+    #msg { min-height: 20px; margin-top: 10px; font-size: 14px; color: #ff9ab8; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <!-- Shown when logged out -->
+    <div id="authBox">
+      <h1>Hello App</h1>
+      <div class="tabs">
+        <button id="tabLogin" class="active" onclick="setMode('login')">Log in</button>
+        <button id="tabSignup" onclick="setMode('signup')">Sign up</button>
+      </div>
+      <input id="username" placeholder="Username (3+ characters)" />
+      <input id="password" type="password" placeholder="Password (6+ characters)" />
+      <button id="submitBtn" onclick="submitForm()">Log in</button>
+    </div>
+
+    <!-- Shown when logged in -->
+    <div id="homeBox" class="hidden">
+      <h1 id="greeting">Hello!</h1>
+      <button onclick="logout()">Log out</button>
+    </div>
+
+    <div id="msg"></div>
+  </div>
+
+  <script>
+    let mode = "login";
+    const $ = (id) => document.getElementById(id);
+
+    function setMode(m) {
+      mode = m;
+      $("tabLogin").classList.toggle("active", m === "login");
+      $("tabSignup").classList.toggle("active", m === "signup");
+      $("submitBtn").textContent = m === "login" ? "Log in" : "Create account";
+      $("msg").textContent = "";
+    }
+
+    async function submitForm() {
+      $("msg").textContent = "";
+      const res = await fetch("/api/" + mode, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: $("username").value, password: $("password").value }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        // FastAPI returns validation errors as a list, other errors as a string
+        $("msg").textContent = Array.isArray(data.detail) ? data.detail[0].msg : data.detail;
+        return;
+      }
+      localStorage.setItem("token", data.token);
+      showHome();
+    }
+
+    async function showHome() {
+      const token = localStorage.getItem("token");
+      if (!token) return;
+      const res = await fetch("/api/hello", { headers: { Authorization: "Bearer " + token } });
+      if (!res.ok) { logout(); return; }
+      const data = await res.json();
+      $("greeting").textContent = data.message;
+      $("authBox").classList.add("hidden");
+      $("homeBox").classList.remove("hidden");
+    }
+
+    function logout() {
+      localStorage.removeItem("token");
+      $("homeBox").classList.add("hidden");
+      $("authBox").classList.remove("hidden");
+    }
+
+    $("password").addEventListener("keydown", (e) => { if (e.key === "Enter") submitForm(); });
+    showHome(); // stay logged in after a page refresh
+  </script>
+</body>
+</html>
