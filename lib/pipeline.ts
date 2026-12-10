@@ -1,10 +1,10 @@
 import type { Part } from "@google/genai";
 import { gatherEvidence, evidenceForPrompt } from "@/lib/evidence";
 import { callJSON } from "@/lib/gemini";
-import { ACTION_SYSTEM, ANALYST_SYSTEM, AUDITOR_SYSTEM } from "@/lib/prompts";
+import { ANALYST_SYSTEM, REVIEW_SYSTEM } from "@/lib/prompts";
 import {
-  ActionResult, AnalystResult, AuditResult,
-  type CheckRequest, type CheckResult, type Evidence, type Verdict,
+  AnalystResult, ReviewResult,
+  type ActionResult, type AuditResult, type CheckRequest, type CheckResult, type Evidence, type Verdict,
 } from "@/lib/schemas";
 
 export const STEPS = [
@@ -48,32 +48,31 @@ export async function runCheck(req: CheckRequest, emit: (e: StepEvent) => void):
   }
   emit({ type: "step", id: "analyse", status: "done" });
 
-  // 3 + 4 in parallel: auditor and guidance writer
+  // 3 + 4 in one call (saves free-tier quota): an independent reviewer checks
+  // the analysis against the evidence, then writes guidance for its final verdict.
   emit({ type: "step", id: "audit", status: "active" });
   emit({ type: "step", id: "guide", status: "active" });
   const shared = `INPUT (${TYPE_LABEL[req.type]}):\n"""\n${text || a.extracted_text || "(screenshot)"}\n"""\n\nVERIFIED EVIDENCE:\n${evidenceForPrompt(evidence)}`;
 
-  const auditP = callJSON({
-    schema: AuditResult,
-    system: AUDITOR_SYSTEM,
-    parts: [{ text: `${shared}\n\nFIRST ANALYSIS (JSON):\n${JSON.stringify({ verdict: a.verdict, risk_score: a.risk_score, summary: a.summary, signals: a.signals, matched_patterns: a.matched_patterns })}` }],
-    timeoutMs: 20_000,
-    temperature: 0,
-  })
-    .then((r) => { emit({ type: "step", id: "audit", status: "done" }); return r.data; })
-    .catch(() => { emit({ type: "step", id: "audit", status: "skipped", note: "Second opinion unavailable" }); return null; });
-
-  const guideP = callJSON({
-    schema: ActionResult,
-    system: ACTION_SYSTEM,
-    parts: [{ text: `${shared}\n\nRESULT: verdict ${a.verdict}, risk ${a.risk_score}/100.\nSummary: ${a.summary}\nRed flags: ${a.signals.filter((s) => s.kind === "red").map((s) => s.title).join("; ") || "none"}` }],
-    timeoutMs: 22_000,
-    temperature: 0.3,
-  })
-    .then((r) => { emit({ type: "step", id: "guide", status: "done" }); return r.data; })
-    .catch(() => { emit({ type: "step", id: "guide", status: "skipped", note: "Guidance unavailable" }); return null; });
-
-  const [audit, action] = await Promise.all([auditP, guideP]);
+  let audit: AuditResult | null = null;
+  let action: ActionResult | null = null;
+  try {
+    const r = await callJSON({
+      schema: ReviewResult,
+      system: REVIEW_SYSTEM,
+      parts: [{ text: `${shared}\n\nFIRST ANALYSIS (JSON):\n${JSON.stringify({ verdict: a.verdict, risk_score: a.risk_score, confidence: a.confidence, summary: a.summary, signals: a.signals, matched_patterns: a.matched_patterns })}` }],
+      timeoutMs: 26_000,
+      temperature: 0.2,
+    });
+    const { agrees, final_verdict, final_score, notes, ...guide } = r.data;
+    audit = { agrees, final_verdict, final_score, notes };
+    action = guide;
+    emit({ type: "step", id: "audit", status: "done" });
+    emit({ type: "step", id: "guide", status: "done" });
+  } catch {
+    emit({ type: "step", id: "audit", status: "skipped", note: "Second opinion unavailable" });
+    emit({ type: "step", id: "guide", status: "skipped", note: "Guidance unavailable" });
+  }
 
   const finalScore = audit ? audit.final_score : a.risk_score;
   const finalVerdict = audit ? audit.final_verdict : a.verdict;

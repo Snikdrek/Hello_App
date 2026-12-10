@@ -77,6 +77,10 @@ export const ActionResult = z.object({
 });
 export type ActionResult = z.infer<typeof ActionResult>;
 
+/** Second AI call: independent review + guidance, in one request to save quota. */
+export const ReviewResult = AuditResult.extend(ActionResult.shape);
+export type ReviewResult = z.infer<typeof ReviewResult>;
+
 /* ---------- Evidence (computed by code, never by the model) ---------- */
 
 export type Finding = { kind: "red" | "green" | "info"; label: string; detail: string };

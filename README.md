@@ -10,16 +10,15 @@ Built for **Byte City AI Hackathon, RUET CSE Fest 2K27** (Mission 01).
 ## How it works
 
 ```
-input ─▶ 1. Evidence (code, not AI)        ─▶ 2. Analyst (Gemini, vision)  ─▶ 3a. Auditor (Gemini)   ─▶ final verdict
-         • URL parsing, look-alike brands       • reads text / screenshot       re-checks the analysis
-         • domain age via RDAP                  • few-shot scam examples        against the evidence
-         • phone numbering plan (BD operators)  • JSON schema output         3b. Guide writer (Gemini)
-         • email sender / reply-to checks                                       Bangla explanation,
-                                                                                next steps, report draft
+input ─▶ 1. Evidence (code, not AI)        ─▶ 2. Analyst (Gemini call 1)   ─▶ 3. Reviewer (Gemini call 2)    ─▶ final verdict
+         • URL parsing, look-alike brands       • reads text / screenshot       • audits call 1 against the
+         • domain age via RDAP                  • few-shot scam examples          evidence, can overrule it
+         • phone numbering plan (BD operators)  • JSON schema output            • writes Bangla explanation,
+         • email sender / reply-to checks                                         next steps, report draft
 ```
 
 - **Facts are never invented.** Domain age, registrar, number validity and look-alike detection are computed by code from public data. If a fact can't be verified, the UI says "Couldn't verify".
-- **Two AI passes.** The auditor can overrule the analyst. The UI shows when it did and why.
+- **Two AI passes.** The reviewer can overrule the analyst. The UI shows when it did and why. The review and the guidance share one call to stay within the Gemini free-tier rate limits.
 - **Real progress.** `/api/check` streams each pipeline step (NDJSON) as it finishes.
 - **Accounts.** Sign up or sign in (email + password, scrypt hashing, httpOnly JWT cookie). Signed-in users get a dashboard of their saved checks, with search and filters.
 
@@ -88,5 +87,5 @@ npm run dev                  # http://localhost:3000
 
 ## AI models and tools used
 
-- **In the product:** Google Gemini (`gemini-3.8-flash`) for the analyst, auditor and guidance stages.
+- **In the product:** Google Gemini (`gemini-3.8-flash`) for the analyst call and the reviewer call (audit + guidance), with low thinking level for speed.
 - **AI coding assistant:** Claude Code (Anthropic, Claude Opus 5.5) helped write this code. Every team member has reviewed it and can explain it.
