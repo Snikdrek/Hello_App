@@ -4,6 +4,15 @@ import { toGeminiSchema } from "@/lib/schemas";
 
 export const PRIMARY_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 export const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.6-flash";
+/** Last-resort models. Each Gemini model has its own free-tier quota, and Flash-Lite's is larger. */
+const EXTRA_MODELS = (process.env.GEMINI_EXTRA_MODELS || "gemini-3.1-flash-lite,gemini-3.5-flash-lite")
+  .split(",")
+  .map((m) => m.trim())
+  .filter(Boolean);
+
+/** Models that just returned 429 are skipped for a while (per warm server instance). */
+const coolingDown = new Map<string, number>();
+const COOLDOWN_MS = 60_000;
 
 export class AiError extends Error {
   constructor(public code: "missing_key" | "busy" | "bad_output" | "timeout" | "failed", message: string) {
@@ -31,7 +40,10 @@ export async function callJSON<T>(opts: {
   timeoutMs?: number;
   temperature?: number;
 }): Promise<{ data: T; model: string }> {
-  const models = [...new Set([PRIMARY_MODEL, FALLBACK_MODEL])];
+  const all = [...new Set([PRIMARY_MODEL, FALLBACK_MODEL, ...EXTRA_MODELS])];
+  const now = Date.now();
+  const ready = all.filter((m) => (coolingDown.get(m) ?? 0) <= now);
+  const models = ready.length ? ready : all;
   let lastErr: unknown;
   const statuses: number[] = [];
   for (const model of models) {
@@ -61,6 +73,7 @@ export async function callJSON<T>(opts: {
         if (e instanceof SyntaxError) continue; // malformed JSON: retry same model
         if (e instanceof ApiError) {
           statuses.push(e.status);
+          if (e.status === 429) coolingDown.set(model, Date.now() + COOLDOWN_MS);
           console.error(`Gemini ${model} attempt ${attempt + 1}: ${e.status} ${e.message.slice(0, 200)}`);
           if ((e.status === 503 || e.status === 500) && attempt === 0) continue; // overloaded: retry once
           break; // 404/429/4xx or second failure: try the fallback model
