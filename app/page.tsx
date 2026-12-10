@@ -31,14 +31,14 @@ export default function Home() {
             <li className="flex items-center gap-2"><span aria-hidden className="h-px w-4 bg-hairline-strong" /> Sign in to keep a history of your checks</li>
           </ul>
         </div>
-        <div id="check" className="rounded-card border border-hairline bg-surface p-4 shadow-2 sm:p-6">
+        <div id="check" className="self-center rounded-card border border-hairline bg-surface p-4 shadow-2 sm:p-6">
           <CheckForm />
         </div>
       </section>
 
       {/* How it works */}
       <section aria-labelledby="how" className="border-t border-hairline py-14 lg:py-20">
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+        <div className="grid gap-10 xl:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
           <div>
             <h2 id="how" className="font-display text-32 tracking-[-0.01em] sm:text-48">How it works</h2>
             <p className="mt-3 max-w-xs text-14 text-muted">Facts are checked by code, never guessed. When something can&rsquo;t be verified, we say so.</p>
@@ -84,7 +84,7 @@ export default function Home() {
 
       {/* Privacy */}
       <section aria-labelledby="privacy" className="border-t border-hairline py-14 lg:py-20">
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+        <div className="grid gap-8 xl:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
           <div className="flex items-start gap-3">
             <Lock className="mt-2 size-5 text-accent" strokeWidth={1.5} aria-hidden />
             <h2 id="privacy" className="font-display text-32 tracking-[-0.01em] sm:text-48">Your privacy</h2>

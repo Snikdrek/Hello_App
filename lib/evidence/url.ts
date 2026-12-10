@@ -143,7 +143,8 @@ export function analyseUrlStatic(raw: string): UrlEvidence {
           label: `Imitates ${brand.charAt(0).toUpperCase() + brand.slice(1)}`,
           detail: `The address mentions or resembles ${brand}, but the real site is ${domains[0]}. This one is ${domain}.`,
         });
-        markRisky(lookalike ? domain : brand);
+        // Impersonation is the most important thing to highlight, so it wins over the TLD
+        ev.riskyPart = lookalike || !haystack.includes(brand) ? domain : sub.includes(brand) ? sub : brand;
         break;
       }
     }

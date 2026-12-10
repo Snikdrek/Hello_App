@@ -4,8 +4,14 @@ import { clsx, type ClassValue } from "clsx";
 import { AlertTriangle, CheckCircle2, Loader2, OctagonAlert, X } from "lucide-react";
 import Link from "next/link";
 import { forwardRef, useEffect, useId, useRef, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
 import type { Verdict } from "@/lib/schemas";
+
+// Teach tailwind-merge that text-12…text-64 are font sizes (not colours),
+// otherwise it drops colour classes like text-bg when both are present.
+const twMerge = extendTailwindMerge({
+  extend: { classGroups: { "font-size": [{ text: ["12", "14", "16", "20", "24", "32", "48", "64"] }] } },
+});
 
 export function cn(...c: ClassValue[]) {
   return twMerge(clsx(c));

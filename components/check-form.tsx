@@ -205,7 +205,7 @@ export function CheckForm({ initialType = "link", initialText = "", autoFocus }:
         void submit();
       }}
     >
-      <div role="tablist" aria-label="What do you want to check?" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
+      <div role="tablist" aria-label="What do you want to check?" className="flex flex-wrap gap-1">
         {TABS.map((t) => {
           const on = t.id === type;
           return (
